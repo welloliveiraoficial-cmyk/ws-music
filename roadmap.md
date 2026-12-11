@@ -1,0 +1,12 @@
+# Ws Music
+- [x] Concluir telas e controles seguindo os prints em azul.
+- [x] Validar biblioteca, fila, favoritos e playlists persistentes.
+- [x] Configurar Capacitor Android com appId com.wsmusic.app e plugin MediaStore; cap add/sync validados.
+- [x] Substituir importação manual por permissão, escaneamento automático e reprodução direta dos arquivos.
+- [x] Adicionar contagem de plays, Mais tocadas, Redescubra, Mix aleatório e playlists por gênero.
+- [x] Preparar notificação/reprodução em segundo plano no Android.
+- [x] Testar regras, interface web e fluxo de permissão/escaneamento Android simulado.
+- [ ] Compilar o APK no GitHub e validar permissões, arquivos reais e segundo plano no aparelho — aguarda execução de Actions e teste do proprietário; não há JDK/Android SDK aqui nem confirmação da execução remota.
+- [x] Configurar e verificar a rotina do GitHub para gerar um APK baixável pelo celular — actionlint sem erros e 15 testes aprovados.
+- [x] Documentar os passos para gerar o APK.
+- [x] Salvar as alterações finais.

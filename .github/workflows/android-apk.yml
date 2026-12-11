@@ -1,0 +1,115 @@
+name: Gerar APK do Ws Music
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Gerar APK para instalar no celular
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Preparar Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.9'
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Preparar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # This is a test-only signing key, never a production signing credential.
+      - name: Manter assinatura de teste entre versões
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ws-music-debug-signing-v1
+
+      - name: Instalar dependências
+        run: bun install --frozen-lockfile
+
+      - name: Testar regras do aplicativo
+        run: bun run test --maxWorkers=2
+
+      - name: Preparar telas do aplicativo
+        run: bun run build
+
+      - name: Preparar projeto Android
+        run: |
+          test -s dist/client/index.html
+          if [ ! -d android ]; then
+            bunx cap add android
+          fi
+          bunx cap sync android
+
+      - name: Instalar plataforma Android exigida pelo Capacitor
+        run: |
+          sdk_version=$(awk '/compileSdkVersion =/ {print $3}' android/variables.gradle)
+          test -n "$sdk_version"
+          sdkmanager "platforms;android-${sdk_version}" "build-tools;37.0.0"
+
+      - name: Criar assinatura de teste quando necessário
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -keypass android -alias androiddebugkey \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Compilar APK de teste
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --max-workers=2
+
+      - name: Separar APK para download
+        run: |
+          mkdir -p apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk/Ws-Music.apk
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ws-Music-APK
+          path: apk/Ws-Music.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Mostrar instruções de instalação
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## APK do Ws Music
+          Baixe **Ws-Music-APK** na seção **Artifacts** desta execução.
+          Extraia o ZIP no celular e abra **Ws-Music.apk**.
+          Se o Android pedir, autorize temporariamente a instalação pelo seu gerenciador de arquivos.
+          Este é um APK de teste, não uma versão assinada para a Play Store.
+          A assinatura de teste é reaproveitada enquanto o cache do GitHub estiver disponível.
+          Se o cache for apagado, uma nova assinatura poderá exigir desinstalar a versão anterior;
+          faça backup das playlists antes de desinstalar, pois os dados locais serão removidos.
+          EOF
