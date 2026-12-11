@@ -36,3 +36,4 @@ use the editor.
 - Generate the offline worker with vite-plugin-pwa and register it only through the guarded wrapper; the separate notification-event script never owns caching.
 - Keep view/filter/search state in the route's search parameters so reloads preserve library navigation.
 - Build downloadable Android test APKs in GitHub Actions using the committed Bun lockfile and Capacitor-generated Android project; this lets the owner install from a phone without a local Android toolchain.
+- The APK repository (GitHub `welloliveiraoficial-cmyk/ws-music`, private) is not linked through Git sync; after app changes, push the tracked files to its `main` branch through the workspace GitHub API connection (Git Data API: blobs for binaries, one tree, commit, ref update), because the owner cannot connect Git sync from a phone.
