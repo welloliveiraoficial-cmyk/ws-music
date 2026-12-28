@@ -10,8 +10,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Menu, Sparkles, Search, Settings, ArrowUpDown, ListChecks, Shuffle, Play, Pause, MoreVertical, Heart, Music2,
   History, Plus, RotateCcw, FileInput, Folder, ScanSearch, ListMusic, X, Bell, Trash2, ShieldCheck, RefreshCw,
-  SlidersVertical, AlarmClock, Volume2, Car, Clapperboard, Palette, LayoutGrid, ChevronRight, Headphones,
-  Flame, Clock3, Video, MoreHorizontal, Disc3, SkipBack, SkipForward, Mail,
+  SlidersVertical, AlarmClock, Volume2, Palette, LayoutGrid,
+  Flame, Clock3, MoreHorizontal, Disc3, Mail,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -133,9 +133,9 @@ export function MusicApp() {
   const playlistFileRef = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<View>(null);
   const [queueOpen, setQueueOpen] = useState(false);
-  const [section, setSection] = useState<"musica" | "video" | "mais">("musica");
+  const [section, setSection] = useState<"musica" | "mais">("musica");
   const [splash, setSplash] = useState(true);
-  const [panel, setPanel] = useState<"eq" | "timer" | "boost" | "driving" | "theme" | "widget" | "video-audio" | "settings" | null>(null);
+  const [panel, setPanel] = useState<"eq" | "timer" | "boost" | "theme" | "settings" | null>(null);
   const [accent, setAccent] = useState(() => { try { return localStorage.getItem("ws-music:tema") ?? "rosa"; } catch { return "rosa"; } });
   useEffect(() => { const t = setTimeout(() => setSplash(false), 1700); return () => clearTimeout(t); }, []);
   useEffect(() => {
@@ -366,18 +366,12 @@ export function MusicApp() {
   }
 
 
-  const ouvirSegundos = p.tracks.reduce((acc, t) => acc + (p.playCounts[t.id] ?? 0) * (t.duration || 0), 0);
-  const ouvirTexto = ouvirSegundos >= 3600
-    ? `${Math.floor(ouvirSegundos / 3600)}h ${Math.floor((ouvirSegundos % 3600) / 60)}min`
-    : `${Math.floor(ouvirSegundos / 60)}min`;
 
   const menuItems = [
     { label: "Temas", icon: Palette, fn: () => setPanel("theme") },
-    { label: "Widget", icon: LayoutGrid, fn: () => setPanel("widget") },
     { label: "Equalizador", icon: SlidersVertical, fn: () => setPanel("eq") },
     { label: "Amplificador de Volume", icon: Volume2, fn: () => setPanel("boost") },
     { label: "Temporizador", icon: AlarmClock, fn: () => setPanel("timer") },
-    { label: "Modo de condução", icon: Car, fn: () => setPanel("driving") },
     { label: "Configurações", icon: Settings, fn: () => setPanel("settings") },
   ];
 
@@ -388,7 +382,6 @@ export function MusicApp() {
           { label: "Equalizador", sub: "Ajuste as frequências", icon: SlidersVertical, cor: "text-violet-400", fn: () => setPanel("eq") },
           { label: "Temporizador", sub: p.sleepAt ? "Ativado" : "OFF", icon: AlarmClock, cor: "text-sky-400", fn: () => setPanel("timer") },
           { label: "Amplificador de Volume", sub: "Realce o som", icon: Volume2, cor: "text-amber-400", fn: () => setPanel("boost") },
-          { label: "Modo de condução", sub: "Mantenha o foco", icon: Car, cor: "text-teal-300", fn: () => setPanel("driving") },
         ].map((c, i) => (
           <Button variant="music" size="free" key={c.label} onClick={c.fn} style={{ animationDelay: `${i * 60}ms` }} className="press animate-rise rounded-2xl bg-card/80 p-4 text-left shadow-lg">
             <c.icon className={cn("h-7 w-7", c.cor)} />
@@ -396,53 +389,20 @@ export function MusicApp() {
             <p className="truncate text-sm text-muted-foreground">{c.sub}</p>
           </Button>
         ))}
-        <Button variant="music" size="free" onClick={() => setPanel("video-audio")} className="press animate-rise col-span-2 flex items-center gap-4 rounded-2xl bg-card/80 p-4 text-left shadow-lg" style={{ animationDelay: "240ms" }}>
-          <Clapperboard className="h-8 w-8 shrink-0 text-indigo-400" />
-          <span><span className="block font-bold">Vídeo em áudio</span><span className="block text-sm text-muted-foreground">Extraia o áudio dos seus vídeos</span></span>
-        </Button>
       </div>
 
       <h3 className="animate-rise mt-8 text-2xl font-extrabold" style={{ animationDelay: "280ms" }}>Personalizar</h3>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <Button variant="music" size="free" onClick={() => setPanel("theme")} className="press animate-rise relative h-32 overflow-hidden rounded-2xl p-4 text-left shadow-lg" style={{ background: "linear-gradient(135deg, oklch(0.4 0.16 300), oklch(0.55 0.2 350))", animationDelay: "320ms" }}>
+      <div className="mt-3">
+        <Button variant="music" size="free" onClick={() => setPanel("theme")} className="press animate-rise relative h-32 w-full overflow-hidden rounded-2xl p-4 text-left shadow-lg" style={{ background: "linear-gradient(135deg, oklch(0.4 0.16 300), oklch(0.55 0.2 350))", animationDelay: "320ms" }}>
           <Palette aria-hidden className="absolute -right-3 -bottom-4 h-24 w-24 rotate-12 text-white/25" />
           <p className="relative text-lg font-bold">Tema</p>
           <p className="relative text-sm text-white/85">Cores do app</p>
         </Button>
-        <Button variant="music" size="free" onClick={() => setPanel("widget")} className="press animate-rise relative h-32 overflow-hidden rounded-2xl p-4 text-left shadow-lg" style={{ background: "linear-gradient(135deg, oklch(0.45 0.15 255), oklch(0.55 0.16 200))", animationDelay: "380ms" }}>
-          <LayoutGrid aria-hidden className="absolute -right-3 -bottom-4 h-24 w-24 rotate-12 text-white/25" />
-          <p className="relative text-lg font-bold">Widget</p>
-          <p className="relative text-sm text-white/85">Mini player</p>
-        </Button>
       </div>
 
-      <h3 className="animate-rise mt-8 text-2xl font-extrabold" style={{ animationDelay: "420ms" }}>Estatísticas de música</h3>
-      <div className="animate-rise mt-3 rounded-2xl bg-card/80 p-4 shadow-lg" style={{ animationDelay: "460ms" }}>
-        <Button variant="music" size="free" onClick={() => toast(`Você tem ${plural(p.tracks.length, "música", "músicas")} e ouviu ${p.recent.length} recentemente`)} className="press flex w-full items-center gap-4 text-left">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary"><Headphones className="h-6 w-6 text-sky-400" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 font-bold">Seu resumo musical <span className="rounded-full bg-pink-grad px-2 py-0.5 text-[10px] font-extrabold tracking-wide">NOVO</span></span>
-            <span className="block text-sm text-muted-foreground">Sua semana em música</span>
-          </span>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </Button>
-        <div className="mt-4 space-y-3 border-t border-white/5 pt-4">
-          <p className="flex items-center gap-3"><Music2 className="h-5 w-5 text-muted-foreground" /> Músicas próprias <span className="ml-auto text-muted-foreground">{plural(p.tracks.length, "Música", "Músicas")}</span></p>
-          <p className="flex items-center gap-3"><Clock3 className="h-5 w-5 text-muted-foreground" /> Tempo de escuta <span className="ml-auto text-muted-foreground">{ouvirTexto}</span></p>
-          <p className="flex items-center gap-3"><Heart className="h-5 w-5 text-muted-foreground" /> Favoritos <span className="ml-auto text-muted-foreground">{p.favorites.length}</span></p>
-        </div>
-      </div>
     </div>
   );
 
-  const renderVideo = () => (
-    <div className="animate-rise flex flex-col items-center px-8 py-20 text-center">
-      <span className="animate-glow flex h-24 w-24 items-center justify-center rounded-full bg-pink-grad shadow-2xl shadow-fuchsia-900/50"><Video className="h-11 w-11" /></span>
-      <h3 className="mt-6 text-2xl font-extrabold">Vídeos do aparelho</h3>
-      <p className="mt-2 max-w-xs text-muted-foreground">Em breve você vai assistir aos vídeos do seu celular por aqui, com o mesmo visual do Ws Music.</p>
-      <Button variant="music" size="free" onClick={() => setSection("musica")} className="press mt-7 rounded-full bg-pink-grad px-8 py-3 font-bold shadow-lg">Voltar para a música</Button>
-    </div>
-  );
 
   const results = useMemo(() => search ? p.tracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search.toLowerCase())) : [], [p.tracks, search]);
   const resultIds = useMemo(() => results.map((r) => r.id), [results]);
@@ -507,7 +467,7 @@ export function MusicApp() {
 
       {p.scanning && <div role="status" className="mx-4 mt-3 flex items-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm"><RefreshCw className="h-4 w-4 animate-spin" /> Procurando músicas novas e removidas…</div>}
 
-      <main key={section + tab} className="animate-fade-in pb-44">{p.loading ? <p className="p-8 text-center text-muted-foreground">Carregando…</p> : section === "mais" ? renderMais() : section === "video" ? renderVideo() : renderTab()}</main>
+      <main key={section + tab} className="animate-fade-in pb-44">{p.loading ? <p className="p-8 text-center text-muted-foreground">Carregando…</p> : section === "mais" ? renderMais() : renderTab()}</main>
 
       {p.current && (
         <div className="mini-player fixed inset-x-0 bottom-[4.6rem] z-30 px-3 pb-[env(safe-area-inset-bottom)]">
@@ -528,10 +488,9 @@ export function MusicApp() {
       )}
 
       <nav aria-label="Seções" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/5 bg-background/85 pb-[max(env(safe-area-inset-bottom),0.4rem)] backdrop-blur-xl">
-        <div className="mx-auto grid max-w-md grid-cols-3">
+        <div className="mx-auto grid max-w-xs grid-cols-2">
           {([
             { id: "musica", label: "Música", icon: Disc3 },
-            { id: "video", label: "Vídeo", icon: Video },
             { id: "mais", label: "Mais", icon: MoreHorizontal },
           ] as const).map((item) => (
             <Button variant="music" size="free" key={item.id} aria-pressed={section === item.id} onClick={() => setSection(item.id)}
@@ -642,8 +601,8 @@ export function MusicApp() {
 
       <Dialog open={panel !== null} onOpenChange={(on) => { if (!on) setPanel(null); }}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-3xl">
-          <DialogTitle>{panel === "eq" ? "Equalizador" : panel === "timer" ? "Temporizador" : panel === "boost" ? "Amplificador de Volume" : panel === "driving" ? "Modo de condução" : panel === "theme" ? "Temas" : panel === "widget" ? "Widget" : panel === "video-audio" ? "Vídeo em áudio" : "Configurações"}</DialogTitle>
-          <DialogDescription>{panel === "eq" ? "Ajustes de frequência" : panel === "timer" ? "Parar a reprodução em" : panel === "boost" ? "Realce todas as frequências" : panel === "driving" ? "Controles grandes, sem distração" : panel === "theme" ? "Escolha a cor de destaque do app" : panel === "widget" ? "Controle a música sem abrir o app" : panel === "video-audio" ? "Extraia o áudio dos seus vídeos" : "Ajustes do Ws Music"}</DialogDescription>
+          <DialogTitle>{panel === "eq" ? "Equalizador" : panel === "timer" ? "Temporizador" : panel === "boost" ? "Amplificador de Volume" : panel === "theme" ? "Temas" : "Configurações"}</DialogTitle>
+          <DialogDescription>{panel === "eq" ? "Ajustes de frequência" : panel === "timer" ? "Parar a reprodução em" : panel === "boost" ? "Realce todas as frequências" : panel === "theme" ? "Escolha a cor de destaque do app" : "Ajustes do Ws Music"}</DialogDescription>
           {panel === "eq" && <div className="space-y-4">
             <div aria-hidden className="flex h-10 items-end justify-center gap-1.5">{[0.5,0.85,0.65,1,0.7,0.9,0.55].map((h, i) => <span key={i} className={cn("w-2 rounded-full bg-pink-grad", p.playing && "eq-bar")} style={{ height: `${h * 100}%`, animationDelay: `${i * 0.13}s` }} />)}</div>
             {p.eq.map((gain, i) => <label key={i} className="grid grid-cols-[3rem_1fr_3rem] items-center gap-3 text-sm">
@@ -664,14 +623,6 @@ export function MusicApp() {
             </label>
             <p className="text-sm text-muted-foreground">Use com moderação para não distorcer o som nem danificar os alto-falantes.</p>
           </div>}
-          {panel === "driving" && <div className="space-y-4 text-center">
-            <p className="truncate font-bold">{p.current ? p.current.title : "Nenhuma música tocando"}</p>
-            <div className="flex items-center justify-center gap-6">
-              <Button variant="music" size="free" aria-label="Anterior" onClick={p.prev} className="press flex h-16 w-16 items-center justify-center rounded-full bg-secondary"><SkipBack className="h-8 w-8 fill-current" /></Button>
-              <Button variant="music" size="free" aria-label={p.playing ? "Pausar" : "Tocar"} onClick={p.toggle} className="press flex h-24 w-24 items-center justify-center rounded-full bg-pink-grad shadow-xl">{p.playing ? <Pause className="h-11 w-11 fill-current" /> : <Play className="ml-1 h-11 w-11 fill-current" />}</Button>
-              <Button variant="music" size="free" aria-label="Próxima" onClick={p.next} className="press flex h-16 w-16 items-center justify-center rounded-full bg-secondary"><SkipForward className="h-8 w-8 fill-current" /></Button>
-            </div>
-          </div>}
           {panel === "theme" && <div className="grid grid-cols-4 gap-3">
             {([["rosa", "linear-gradient(135deg,#a855f7,#ec4899)"], ["azul", "linear-gradient(135deg,#2563eb,#06b6d4)"], ["verde", "linear-gradient(135deg,#059669,#22c55e)"], ["laranja", "linear-gradient(135deg,#ea580c,#f59e0b)"]] as const).map(([nome, grad]) => (
               <Button variant="music" size="free" key={nome} aria-pressed={accent === nome} onClick={() => { setAccent(nome); toast(`Tema ${nome} aplicado`); }} className="press flex flex-col items-center gap-2">
@@ -680,15 +631,6 @@ export function MusicApp() {
               </Button>
             ))}
           </div>}
-          {panel === "widget" && <div className="space-y-4">
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-full bg-pink-grad py-2 pr-4 pl-2 shadow-lg">
-              <Cover id={p.current?.id} rounded="rounded-full" className="h-11 w-11" />
-              <span className="min-w-0"><span className="block truncate font-bold">{p.current?.title ?? "Ws Music"}</span><span className="block truncate text-sm text-white/80">{p.current?.artist ?? "Toque uma música"}</span></span>
-              <Play className="h-6 w-6 fill-current" />
-            </div>
-            <p className="text-sm text-muted-foreground">O mini player flutuante e a notificação de mídia já funcionam como widget: controle a música sem abrir o app, inclusive na tela de bloqueio.</p>
-          </div>}
-          {panel === "video-audio" && <p className="text-sm text-muted-foreground">Em breve: escolha um vídeo do aparelho e ouça só o áudio dele aqui no Ws Music.</p>}
           {panel === "settings" && <div className="space-y-2">
             <Button variant="music" size="free" onClick={() => { setPanel(null); void p.scan(); }} className="press flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-secondary"><RefreshCw className="h-5 w-5 text-pink-brand" /> Atualizar biblioteca</Button>
             {!p.native && <Button variant="music" size="free" onClick={() => { setPanel(null); void askNotifications(); }} className="press flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-secondary"><Bell className="h-5 w-5 text-pink-brand" /> Ativar notificações</Button>}
