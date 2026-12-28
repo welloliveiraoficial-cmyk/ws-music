@@ -24,7 +24,7 @@ if (!content.includes("xmlns:tools")) {
 }
 content = content.replace(
   "<application",
-  '<application\n        tools:replace="android:allowBackup,android:appComponentFactory"',
+  '<application\n        android:appComponentFactory="androidx.core.app.CoreComponentFactory"\n        tools:replace="android:allowBackup,android:appComponentFactory"',
 );
 
 writeFileSync(manifest, content);
