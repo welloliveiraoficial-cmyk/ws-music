@@ -168,7 +168,15 @@ public class WsMediaStorePlugin extends Plugin {
         Intent intent = new Intent(context, WsMediaPlaybackService.class);
         intent.putExtra("title", call.getString("title", "Ws Music"));
         intent.putExtra("artist", call.getString("artist", ""));
+        intent.putExtra("album", call.getString("album", ""));
         intent.putExtra("playing", call.getBoolean("playing", false));
+        intent.putExtra("favorite", call.getBoolean("favorite", false));
+        // Campos novos são opcionais: sem eles, o card só não mostra
+        // progresso/favorito, sem quebrar chamadas antigas.
+        Double durationMs = call.getDouble("durationMs", 0.0);
+        Double positionMs = call.getDouble("positionMs", 0.0);
+        intent.putExtra("durationMs", durationMs != null ? durationMs.longValue() : 0L);
+        intent.putExtra("positionMs", positionMs != null ? positionMs.longValue() : 0L);
         intent.putExtra("coverUrl", call.getString("coverUrl"));
         ContextCompat.startForegroundService(context, intent);
         call.resolve();
@@ -259,6 +267,10 @@ public class WsMediaStorePlugin extends Plugin {
         public void onReceive(Context context, Intent intent) {
             JSObject event = new JSObject();
             event.put("action", intent.getStringExtra("action"));
+            // A ação "seek" (arrastar a barra de progresso) traz a posição.
+            if (intent.hasExtra("positionMs")) {
+                event.put("positionMs", intent.getLongExtra("positionMs", 0));
+            }
             notifyListeners("mediaAction", event);
         }
     };

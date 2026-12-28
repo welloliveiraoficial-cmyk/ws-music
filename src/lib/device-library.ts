@@ -24,12 +24,29 @@ export function deviceSource(uri: string) {
   return Capacitor.convertFileSrc(uri);
 }
 
-export async function syncNativePlayback(track: { title: string; artist: string; coverUrl?: string }, playing: boolean) {
+export type NativePlaybackState = {
+  /** Duração total em ms, para a barra de progresso do card de mídia. */
+  durationMs?: number;
+  /** Posição atual em ms; o Android extrapola o progresso sozinho. */
+  positionMs?: number;
+  /** Coração cheio/vazio no card de mídia. */
+  favorite?: boolean;
+};
+
+export async function syncNativePlayback(
+  track: { title: string; artist: string; album?: string; coverUrl?: string },
+  playing: boolean,
+  state: NativePlaybackState = {},
+) {
   await WsMediaStore.updatePlayback({
     title: track.title,
     artist: track.artist,
     playing,
+    ...(track.album ? { album: track.album } : {}),
     ...(track.coverUrl ? { coverUrl: track.coverUrl } : {}),
+    ...(state.durationMs != null ? { durationMs: state.durationMs } : {}),
+    ...(state.positionMs != null ? { positionMs: state.positionMs } : {}),
+    ...(state.favorite != null ? { favorite: state.favorite } : {}),
   });
 }
 
@@ -41,6 +58,8 @@ export async function openAndroidSettings() {
   await WsMediaStore.openSettings();
 }
 
-export function onNativeMediaAction(listener: (action: "prev" | "toggle" | "next") => void) {
-  return WsMediaStore.addListener("mediaAction", (event) => listener(event.action));
+export type NativeMediaAction = "prev" | "toggle" | "next" | "favorite" | "close" | "seek";
+
+export function onNativeMediaAction(listener: (action: NativeMediaAction, positionMs?: number) => void) {
+  return WsMediaStore.addListener("mediaAction", (event) => listener(event.action, event.positionMs));
 }

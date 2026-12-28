@@ -108,6 +108,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const byId = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const current = index >= 0 ? byId.get(queue[index] ?? "") : undefined;
 
+  // Depois do X no card de mídia, não recriar a notificação ao pausar;
+  // ela volta quando o usuário der play de novo no app.
+  const closedFromNotification = useRef(false);
+
+  // Sincroniza o card de mídia nativo (capa, progresso, coração). Chamado só
+  // em eventos (troca de faixa, play/pause, favoritar, duração, seek/skip):
+  // o Android extrapola a posição, então nada de sincronizar a cada segundo.
+  const syncNativeNow = useCallback((positionSec?: number) => {
+    if (!native || !current) return;
+    if (closedFromNotification.current && !playing) return;
+    if (playing) closedFromNotification.current = false;
+    void syncNativePlayback(current, playing, {
+      durationMs: Math.round((duration || current.duration || 0) * 1000),
+      positionMs: Math.round((positionSec ?? audioRef.current?.currentTime ?? 0) * 1000),
+      favorite: favorites.includes(current.id),
+    }).catch(() => {});
+  }, [native, current, playing, duration, favorites]);
+
   const scan = useCallback(async () => {
     if (!isAndroidDevice()) {
       toast("O escaneamento automático está disponível no app Android");
@@ -214,17 +232,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const goTo = useCallback((manual: boolean, dir: 1 | -1) => {
     const a = audioRef.current;
     if (dir === -1) {
-      if (a && a.currentTime > 3) { a.currentTime = 0; return; }
+      if (a && a.currentTime > 3) { a.currentTime = 0; syncNativeNow(0); return; }
       setIndex((i) => (i - 1 + queue.length) % Math.max(queue.length, 1));
       wantPlay.current = true;
       return;
     }
     const n = nextIndex(index, queue.length, repeat, manual);
     if (n === -1) { a?.pause(); return; }
-    if (n === index && a) { countedPlay.current = null; a.currentTime = 0; void a.play(); return; }
+    if (n === index && a) { countedPlay.current = null; a.currentTime = 0; syncNativeNow(0); void a.play(); return; }
     wantPlay.current = true;
     setIndex(n);
-  }, [index, queue.length, repeat]);
+  }, [index, queue.length, repeat, syncNativeNow]);
 
   const next = useCallback(() => goTo(true, 1), [goTo]);
   const prev = useCallback(() => goTo(true, -1), [goTo]);
@@ -277,13 +295,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setShuffleState(sh);
     wantPlay.current = true;
     void audioContext.current?.resume();
-    if (loadedId.current === q[i]) { const a = audioRef.current; if (a) { a.currentTime = 0; countedPlay.current = null; void a.play().catch(() => {}); } }
+    if (loadedId.current === q[i]) { const a = audioRef.current; if (a) { a.currentTime = 0; countedPlay.current = null; syncNativeNow(0); void a.play().catch(() => {}); } }
     setQueue(q);
     setIndex(i);
-  }, []);
+  }, [syncNativeNow]);
 
-  const seek = useCallback((t: number) => { const a = audioRef.current; if (a) a.currentTime = t; }, []);
-  const skip = useCallback((d: number) => { const a = audioRef.current; if (a) a.currentTime = Math.max(0, a.currentTime + d); }, []);
+  const seek = useCallback((t: number) => {
+    const a = audioRef.current;
+    if (!a) return;
+    a.currentTime = t;
+    syncNativeNow(t);
+  }, [syncNativeNow]);
+  const skip = useCallback((d: number) => {
+    const a = audioRef.current;
+    if (!a) return;
+    a.currentTime = Math.max(0, a.currentTime + d);
+    syncNativeNow(a.currentTime);
+  }, [syncNativeNow]);
 
   const setShuffle = useCallback((v: boolean) => {
     setShuffleState(v);
@@ -395,22 +423,32 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
   }, [playing]);
 
+  // syncNativeNow muda ao trocar faixa, play/pause, favoritar e quando a
+  // duração fica conhecida — exatamente os momentos de sincronizar o card.
   useEffect(() => {
     if (!native) return;
-    if (current) void syncNativePlayback(current, playing).catch(() => {});
+    if (current) syncNativeNow();
     else void stopNativePlayback().catch(() => {});
-  }, [native, current, playing]);
+  }, [native, current, syncNativeNow]);
 
   useEffect(() => {
     if (!native) return;
     let remove: (() => void) | undefined;
-    void onNativeMediaAction((action) => {
+    void onNativeMediaAction((action, positionMs) => {
       if (action === "prev") prev();
       if (action === "next") next();
       if (action === "toggle") toggle();
+      if (action === "favorite" && current) toggleFavorite(current.id);
+      if (action === "seek" && positionMs != null) seek(positionMs / 1000);
+      if (action === "close") {
+        // O serviço já encerrou a notificação; aqui só pausa sem recriá-la.
+        closedFromNotification.current = true;
+        wantPlay.current = false;
+        audioRef.current?.pause();
+      }
     }).then((handle) => { remove = () => { void handle.remove(); }; });
     return () => remove?.();
-  }, [native, prev, next, toggle]);
+  }, [native, prev, next, toggle, current, toggleFavorite, seek]);
 
   // Browser media notification; Android uses the native foreground service above.
   useEffect(() => {

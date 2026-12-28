@@ -17,4 +17,6 @@ repositories {
 dependencies {
     implementation project(':capacitor-android')
     implementation "androidx.core:core:${project.hasProperty('androidxCoreVersion') ? rootProject.ext.androidxCoreVersion : '1.19.1'}"
+    // MediaSessionCompat + MediaStyle para o card de mídia do Android 13+.
+    implementation "androidx.media:media:1.7.0"
 }
