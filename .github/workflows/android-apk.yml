@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -120,3 +120,12 @@ jobs:
           Se o cache for apagado, uma nova assinatura poderá exigir desinstalar a versão anterior;
           faça backup das playlists antes de desinstalar, pois os dados locais serão removidos.
           EOF
+
+      - name: Publicar APK para atualização do app
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" apk/Ws-Music.apk \
+            --title "Ws Music v1.0.${{ github.run_number }}" \
+            --notes "APK do Ws Music para instalar ou atualizar o app no Android. Baixe Ws-Music.apk e abra o arquivo para instalar."
