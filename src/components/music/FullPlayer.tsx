@@ -68,7 +68,10 @@ export function FullPlayer({ onClose, onQueue, onAddToPlaylist }: { onClose: () 
 
       {tab === "musica" ? (
         <div className="full-art flex min-h-0 flex-1 flex-col items-center justify-center px-8">
-          <Cover id={t.id} rounded="rounded-md" className="player-cover aspect-square w-full max-w-[250px] shadow-2xl" />
+          <div className="animate-pop relative">
+            <div aria-hidden className="animate-glow absolute -inset-6 rounded-[2rem] bg-pink-grad opacity-60 blur-2xl" />
+            <Cover id={t.id} rounded="rounded-3xl" className="player-cover relative aspect-square w-full max-w-[270px] shadow-2xl ring-1 ring-white/20" />
+          </div>
           <Marquee text={t.title} className="player-title mt-12 w-full text-center text-3xl font-bold" />
           <p className="mt-2 max-w-full truncate text-lg text-foreground/70">{t.artist}</p>
         </div>
@@ -82,7 +85,7 @@ export function FullPlayer({ onClose, onQueue, onAddToPlaylist }: { onClose: () 
       <div className="full-controls px-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]">
         <div className="flex items-center justify-between px-2 py-4">
           <Button variant="music" size="free" aria-label="Favoritar" aria-pressed={fav} onClick={() => p.toggleFavorite(t.id)}>
-            <Heart className={cn("h-7 w-7", fav && "fill-primary text-primary")} />
+            <Heart className={cn("h-7 w-7 transition-transform", fav && "scale-110 fill-pink-500 text-pink-500")} />
           </Button>
           <Button variant="music" size="free" aria-label="Adicionar à playlist" onClick={() => onAddToPlaylist(t.id)}><ListPlus className="h-7 w-7" /></Button>
           <Button variant="music" size="free" aria-label="Equalizador" onClick={() => setPanel("eq")}><SlidersVertical className="h-7 w-7" /></Button>
@@ -95,11 +98,11 @@ export function FullPlayer({ onClose, onQueue, onAddToPlaylist }: { onClose: () 
             <RotateCcw className="h-8 w-8" /><span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold">10</span>
           </Button>
           <div className="relative flex-1">
-            <div className="h-1 rounded-full bg-foreground/25">
-              <div className="h-1 rounded-full bg-foreground" style={{ width: `${pct}%` }} />
+            <div className="h-1.5 rounded-full bg-foreground/25">
+              <div className="h-1.5 rounded-full bg-pink-grad transition-[width] duration-200" style={{ width: `${pct}%` }} />
             </div>
             <div
-              className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-background"
+              className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-pink-grad px-2.5 py-0.5 text-xs font-bold whitespace-nowrap shadow-lg"
               style={{ left: `clamp(2.5rem, ${pct}%, calc(100% - 2.5rem))` }}
             >
               {formatTime(p.time)} / {formatTime(p.duration)}
@@ -120,7 +123,7 @@ export function FullPlayer({ onClose, onQueue, onAddToPlaylist }: { onClose: () 
             <Shuffle className={cn("h-7 w-7", p.shuffle ? "text-primary" : "text-foreground/50")} />
           </Button>
           <Button variant="music" size="free" aria-label="Anterior" onClick={p.prev}><SkipBack className="h-8 w-8 fill-current" /></Button>
-          <Button variant="music" size="free" aria-label={p.playing ? "Pausar" : "Tocar"} onClick={p.toggle} className="flex h-20 w-20 items-center justify-center rounded-full bg-foreground text-background">
+          <Button variant="music" size="free" aria-label={p.playing ? "Pausar" : "Tocar"} onClick={p.toggle} className="press flex h-20 w-20 items-center justify-center rounded-full bg-pink-grad shadow-2xl shadow-fuchsia-900/60">
             {p.playing ? <Pause className="h-9 w-9 fill-current" /> : <Play className="ml-1 h-9 w-9 fill-current" />}
           </Button>
           <Button variant="music" size="free" aria-label="Próxima" onClick={p.next}><SkipForward className="h-8 w-8 fill-current" /></Button>
