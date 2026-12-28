@@ -18,6 +18,7 @@ import { automaticGenrePlaylists, mostPlayedTracks, rediscoverTracks } from "@/l
 import { usePlayer } from "./player";
 import { Cover, Marquee, plural } from "./common";
 import { FullPlayer } from "./FullPlayer";
+import { UpdateBanner } from "./UpdateBanner";
 const logo = "/icons/icon-192.png";
 
 const TABS = ["Para você", "Faixas", "Playlists", "Pastas", "Álbuns", "Artistas", "Gêneros"] as const;
@@ -291,6 +292,7 @@ export function MusicApp() {
   if (p.native && p.permission !== "granted") {
     return (
       <main className="music-shell flex min-h-dvh flex-col items-center justify-center bg-app px-7 py-10 text-center text-foreground">
+        <div className="w-full max-w-sm text-left"><UpdateBanner /></div>
         <img src={logo} alt="Ws Music" className="h-24 w-24 rounded-3xl shadow-2xl" />
         <h1 className="mt-6 text-3xl font-bold">Sua música começa aqui</h1>
         <p className="mt-3 max-w-sm text-muted-foreground">Para montar sua biblioteca automaticamente, permita que o Ws Music acesse os arquivos de áudio deste aparelho.</p>
@@ -336,6 +338,8 @@ export function MusicApp() {
           ))}
         </nav>
       </header>
+
+      <UpdateBanner />
 
       {p.scanning && <div role="status" className="mx-4 mt-3 flex items-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm"><RefreshCw className="h-4 w-4 animate-spin" /> Procurando músicas novas e removidas…</div>}
 

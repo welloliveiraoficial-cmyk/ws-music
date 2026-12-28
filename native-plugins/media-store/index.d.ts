@@ -21,6 +21,8 @@ export interface WsMediaStorePlugin {
   updatePlayback(options: { title: string; artist: string; playing: boolean; coverUrl?: string }): Promise<void>;
   stopPlayback(): Promise<void>;
   openSettings(): Promise<void>;
+  /** Baixa o APK da URL e abre o instalador do Android para atualizar o app. */
+  installUpdate(options: { url: string }): Promise<void>;
   addListener(eventName: "mediaAction", listener: (event: { action: "prev" | "toggle" | "next" }) => void): Promise<PluginListenerHandle>;
 }
 

@@ -14,6 +14,7 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -25,6 +26,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 @CapacitorPlugin(
     name = "WsMediaStore",
@@ -173,6 +178,72 @@ public class WsMediaStorePlugin extends Plugin {
     public void stopPlayback(PluginCall call) {
         getContext().stopService(new Intent(getContext(), WsMediaPlaybackService.class));
         call.resolve();
+    }
+
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || url.trim().isEmpty()) {
+            call.reject("Endereço de atualização não informado");
+            return;
+        }
+        Context context = getContext();
+        // Android 8+: instalar APK exige autorização por app. Sem ela, abre a
+        // tela de configuração para o usuário liberar e tocar em Atualizar de novo.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !context.getPackageManager().canRequestPackageInstalls()) {
+            Intent settings = new Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + context.getPackageName())
+            );
+            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(settings);
+            call.reject("Permita instalar atualizações pelo Ws Music e toque em Atualizar novamente");
+            return;
+        }
+        getBridge().execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                File dir = new File(context.getCacheDir(), "atualizacoes");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    throw new IllegalStateException("pasta de cache indisponível");
+                }
+                File apk = new File(dir, "Ws-Music.apk");
+                connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setConnectTimeout(30_000);
+                connection.setReadTimeout(60_000);
+                connection.setInstanceFollowRedirects(true);
+                int status = connection.getResponseCode();
+                if (status < 200 || status >= 300) {
+                    throw new IllegalStateException("download respondeu " + status);
+                }
+                try (InputStream input = connection.getInputStream();
+                     FileOutputStream output = new FileOutputStream(apk)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        output.write(buffer, 0, read);
+                    }
+                }
+                if (apk.length() == 0) {
+                    throw new IllegalStateException("arquivo baixado vazio");
+                }
+                Uri apkUri = FileProvider.getUriForFile(
+                    context,
+                    context.getPackageName() + ".fileprovider",
+                    apk
+                );
+                Intent install = new Intent(Intent.ACTION_VIEW);
+                install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(install);
+                call.resolve();
+            } catch (Exception error) {
+                call.reject("Não foi possível baixar a atualização. Verifique sua internet e tente de novo.", error);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
     }
 
     @PluginMethod
