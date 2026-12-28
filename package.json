@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "capacitor:sync:after": "node scripts/aplicar-icone-android.mjs"
+    "capacitor:sync:after": "node scripts/aplicar-icone-android.mjs && node scripts/ajustar-sdk-android.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",
