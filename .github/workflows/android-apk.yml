@@ -89,6 +89,12 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000
           fi
 
+      - name: Conferir assinatura reaproveitada
+        run: |
+          ls -la "$HOME/.android/"
+          sha256sum "$HOME/.android/debug.keystore"
+          grep -A3 wsMusicDebug android/app/build.gradle || true
+
       - name: Compilar APK de teste
         working-directory: android
         run: |
