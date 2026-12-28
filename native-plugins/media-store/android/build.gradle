@@ -16,5 +16,5 @@ repositories {
 
 dependencies {
     implementation project(':capacitor-android')
-    implementation 'androidx.core:core:1.16.0'
+    implementation "androidx.core:core:${project.hasProperty('androidxCoreVersion') ? rootProject.ext.androidxCoreVersion : '1.19.1'}"
 }
