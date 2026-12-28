@@ -6,7 +6,7 @@ import { loadKey } from "@/lib/library";
 import { parsePlaylistFile } from "@/lib/playlist-import";
 import type { Playlist } from "./player";
 import { Button } from "@/components/ui/button";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Menu, Sparkles, Search, Settings, ArrowUpDown, ListChecks, Shuffle, Play, Pause, MoreVertical, Heart, Music2,
   History, Plus, RotateCcw, FileInput, Folder, ScanSearch, ListMusic, X, Bell, Trash2, ShieldCheck, RefreshCw,
@@ -34,6 +34,80 @@ function groupBy(tracks: Track[], key: (t: Track) => string) {
   const m = new Map<string, Track[]>();
   tracks.forEach((t) => { const k = key(t); m.set(k, [...(m.get(k) ?? []), t]); });
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+
+// Componentes definidos fora do MusicApp: identidade estável entre renders.
+// Se ficassem dentro, o React remontaria a lista inteira a cada atualização
+// do player (tempo/play) e a animação de entrada reiniciaria (lista piscando).
+function Splash() {
+  return (
+    <div role="status" aria-label="Abrindo o Ws Music" className="fixed inset-0 z-[80] flex flex-col items-center bg-app text-foreground">
+      <div className="flex flex-1 flex-col items-center justify-center">
+        <div className="animate-pop relative flex h-36 w-36 items-center justify-center">
+          <div aria-hidden className="splash-ring absolute inset-0 rounded-full opacity-90 blur-[1px]" />
+          <div aria-hidden className="absolute inset-[7px] rounded-full bg-[oklch(0.14_0.05_268)]" />
+          <img src={logo} alt="Ws Music" className="relative h-24 w-24 rounded-full shadow-2xl" />
+        </div>
+        <p className="animate-rise mt-8 text-4xl font-extrabold tracking-tight" style={{ animationDelay: "120ms" }}>Ws Music</p>
+        <p className="animate-rise mt-2 text-muted-foreground" style={{ animationDelay: "220ms" }}>Sua música, do seu jeito</p>
+      </div>
+      <div className="mb-16 h-1.5 w-56 overflow-hidden rounded-full bg-white/10">
+        <div className="animate-splash-bar h-full w-1/3 rounded-full bg-pink-grad" />
+      </div>
+    </div>
+  );
+}
+
+type TrackRowProps = {
+  t: Track;
+  list: string[];
+  i: number;
+  active: boolean;
+  playing: boolean;
+  selecting: boolean;
+  selected: boolean;
+  onPlay: (list: string[], i: number) => void;
+  onToggleSelect: (id: string, on: boolean) => void;
+  onMenu: (t: Track) => void;
+};
+
+const TrackRow = memo(function TrackRow({ t, list, i, active, playing, selecting, selected, onPlay, onToggleSelect, onMenu }: TrackRowProps) {
+  return (
+    <div style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }} className={cn("animate-rise grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5", selecting && "grid-cols-[auto_auto_minmax(0,1fr)_auto]")}>
+      {selecting && <Checkbox aria-label={`Selecionar ${t.title}`} checked={selected} onCheckedChange={(on) => onToggleSelect(t.id, Boolean(on))} />}
+      <Button variant="music" size="free" onClick={() => onPlay(list, i)} aria-label={`Tocar ${t.title}`}><Cover id={t.id} className="h-14 w-14" /></Button>
+      <Button variant="music" size="free" onClick={() => onPlay(list, i)} className="min-w-0 text-left">
+        <p className={cn("flex items-center gap-2 truncate text-[17px]", active && "text-pink-brand font-semibold")}>{active && playing && <span aria-hidden className="flex h-4 items-end gap-[2px]">{[0,1,2].map((b) => <span key={b} className="eq-bar w-[3px] rounded-full bg-pink-grad" style={{ height: "100%", animationDelay: `${b * 0.18}s` }} />)}</span>}<span className="truncate">{t.title}</span></p>
+        <p className="truncate text-sm text-muted-foreground">{t.artist} - {t.album}</p>
+      </Button>
+      <div className="flex items-center gap-1">
+        <span className="text-xs text-muted-foreground">{formatDate(t.addedAt)}</span>
+        <Button variant="music" size="free" aria-label="Mais opções" onClick={() => onMenu(t)} className="p-1.5 text-muted-foreground"><MoreVertical className="h-5 w-5" /></Button>
+      </div>
+    </div>
+  );
+});
+
+function EmptyLibrary({ native, scanning, onScan }: { native: boolean; scanning: boolean; onScan: () => void }) {
+  return (
+    <div className="flex flex-col items-center px-8 py-16 text-center">
+      <img src={logo} alt="" className="h-20 w-20 rounded-2xl" />
+      <h1 className="mt-4 text-2xl font-bold">Ws Music</h1>
+      <p className="mt-2 text-muted-foreground">Nenhuma música encontrada</p>
+      <p className="mt-1 text-sm text-muted-foreground">{native ? "Toque em Escanear Música para atualizar a biblioteca do aparelho." : "Abra o APK do Ws Music no Android para acessar automaticamente as músicas do aparelho."}</p>
+      {native && <Button variant="music" size="free" onClick={onScan} disabled={scanning} className="mt-6 flex items-center justify-center gap-2 rounded-full bg-foreground px-8 py-3 font-semibold text-background"><RefreshCw className={cn("h-5 w-5", scanning && "animate-spin")} /> Atualizar biblioteca</Button>}
+    </div>
+  );
+}
+
+function PlayBar({ list, onPlay }: { list: string[]; onPlay: (list: string[], start: number, shuffled?: boolean) => void }) {
+  return (
+    <div className="flex gap-3 px-4 pb-3">
+      <Button variant="music" size="free" disabled={!list.length} onClick={() => onPlay(list, 0)} className="press flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3 font-semibold"><Play className="h-5 w-5 fill-current text-pink-brand" /> Tocar ({list.length})</Button>
+      <Button variant="music" size="free" disabled={!list.length} onClick={() => onPlay(list, 0, true)} className="press flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3 font-semibold"><Shuffle className="h-5 w-5 text-violet-400" /> Aleatório</Button>
+    </div>
+  );
 }
 
 export function MusicApp() {
@@ -93,8 +167,13 @@ export function MusicApp() {
     if (sort === "artista") t.sort((a, b) => a.artist.localeCompare(b.artist));
     return t;
   }, [p.tracks, sort]);
-  const ids = sorted.map((t) => t.id);
+  const ids = useMemo(() => sorted.map((t) => t.id), [sorted]);
   const byId = useMemo(() => new Map(p.tracks.map((t) => [t.id, t])), [p.tracks]);
+  const playTrack = useCallback((list: string[], i: number) => { p.playList(list, i); }, [p.playList]);
+  const toggleSelect = useCallback((id: string, on: boolean) => setSelected((prev) => on ? [...prev, id] : prev.filter((x) => x !== id)), []);
+  const openTrackMenu = useCallback((t: Track) => setTrackMenu(t), []);
+  const scanLibrary = useCallback(() => { void p.scan(); }, [p.scan]);
+  const rowProps = { selecting, onPlay: playTrack, onToggleSelect: toggleSelect, onMenu: openTrackMenu };
 
   const askNotifications = async () => {
     if (typeof Notification === "undefined") { toast("Seu navegador não suporta notificações"); return; }
@@ -108,41 +187,6 @@ export function MusicApp() {
     toast(`Ordenar por ${n === "data" ? "data" : n === "titulo" ? "título" : "artista"}`);
   };
 
-  const TrackRow = ({ t, list, i }: { t: Track; list: string[]; i: number }) => {
-    const active = p.current?.id === t.id;
-    return (
-      <div style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }} className={cn("animate-rise grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5", selecting && "grid-cols-[auto_auto_minmax(0,1fr)_auto]")}>
-        {selecting && <Checkbox aria-label={`Selecionar ${t.title}`} checked={selected.includes(t.id)} onCheckedChange={(on) => setSelected((prev) => on ? [...prev, t.id] : prev.filter((id) => id !== t.id))} />}
-        <Button variant="music" size="free" onClick={() => p.playList(list, i)} aria-label={`Tocar ${t.title}`}><Cover id={t.id} className="h-14 w-14" /></Button>
-        <Button variant="music" size="free" onClick={() => p.playList(list, i)} className="min-w-0 text-left">
-          <p className={cn("flex items-center gap-2 truncate text-[17px]", active && "text-pink-brand font-semibold")}>{active && p.playing && <span aria-hidden className="flex h-4 items-end gap-[2px]">{[0,1,2].map((b) => <span key={b} className="eq-bar w-[3px] rounded-full bg-pink-grad" style={{ height: "100%", animationDelay: `${b * 0.18}s` }} />)}</span>}<span className="truncate">{t.title}</span></p>
-          <p className="truncate text-sm text-muted-foreground">{t.artist} - {t.album}</p>
-        </Button>
-        <div className="flex items-center gap-1">
-          <span className="text-xs text-muted-foreground">{formatDate(t.addedAt)}</span>
-          <Button variant="music" size="free" aria-label="Mais opções" onClick={() => setTrackMenu(t)} className="p-1.5 text-muted-foreground"><MoreVertical className="h-5 w-5" /></Button>
-        </div>
-      </div>
-    );
-  };
-
-  const Empty = () => (
-    <div className="flex flex-col items-center px-8 py-16 text-center">
-      <img src={logo} alt="" className="h-20 w-20 rounded-2xl" />
-      <h1 className="mt-4 text-2xl font-bold">Ws Music</h1>
-      <p className="mt-2 text-muted-foreground">Nenhuma música encontrada</p>
-      <p className="mt-1 text-sm text-muted-foreground">{p.native ? "Toque em Escanear Música para atualizar a biblioteca do aparelho." : "Abra o APK do Ws Music no Android para acessar automaticamente as músicas do aparelho."}</p>
-      {p.native && <Button variant="music" size="free" onClick={() => { void p.scan(); }} disabled={p.scanning} className="mt-6 flex items-center justify-center gap-2 rounded-full bg-foreground px-8 py-3 font-semibold text-background"><RefreshCw className={cn("h-5 w-5", p.scanning && "animate-spin")} /> Atualizar biblioteca</Button>}
-    </div>
-  );
-
-  const PlayBar = ({ list }: { list: string[] }) => (
-    <div className="flex gap-3 px-4 pb-3">
-      <Button variant="music" size="free" disabled={!list.length} onClick={() => p.playList(list, 0)} className="press flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3 font-semibold"><Play className="h-5 w-5 fill-current text-pink-brand" /> Tocar ({list.length})</Button>
-      <Button variant="music" size="free" disabled={!list.length} onClick={() => p.playList(list, 0, true)} className="press flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3 font-semibold"><Shuffle className="h-5 w-5 text-violet-400" /> Aleatório</Button>
-    </div>
-  );
-
   const mostPlayed = mostPlayedTracks(p.tracks, p.playCounts);
   const rediscover = rediscoverTracks(p.tracks, p.recent, p.lastPlayed);
   const genreLists = automaticGenrePlaylists(p.tracks);
@@ -154,7 +198,7 @@ export function MusicApp() {
   ];
 
   const renderTab = () => {
-    if (!p.tracks.length && tab === "Para você") return <Empty />;
+    if (!p.tracks.length && tab === "Para você") return <EmptyLibrary native={p.native} scanning={p.scanning} onScan={scanLibrary} />;
     switch (tab) {
       case "Para você":
         return (
@@ -200,9 +244,9 @@ export function MusicApp() {
               <Button variant="music" size="free" aria-label="Favoritar selecionadas" disabled={!selected.length} onClick={() => { selected.filter((id) => !p.favorites.includes(id)).forEach(p.toggleFavorite); setSelecting(false); }}><Heart className="h-5 w-5" /></Button>
               <Button variant="music" size="free" aria-label="Tocar selecionadas" disabled={!selected.length} onClick={() => { p.playList(selected); setSelecting(false); }}><Play className="h-5 w-5" /></Button>
             </div>}
-            <PlayBar list={ids} />
-            {!sorted.length && <Empty />}
-            {sorted.map((t, i) => <TrackRow key={t.id} t={t} list={ids} i={i} />)}
+            <PlayBar list={ids} onPlay={p.playList} />
+            {!sorted.length && <EmptyLibrary native={p.native} scanning={p.scanning} onScan={scanLibrary} />}
+            {sorted.map((t, i) => <TrackRow key={t.id} t={t} list={ids} i={i} active={p.current?.id === t.id} playing={p.playing} selected={selected.includes(t.id)} {...rowProps} />)}
           </>
         );
       case "Playlists":
@@ -400,7 +444,15 @@ export function MusicApp() {
     </div>
   );
 
-  const results = search ? p.tracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search.toLowerCase())) : [];
+  const results = useMemo(() => search ? p.tracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(search.toLowerCase())) : [], [p.tracks, search]);
+  const resultIds = useMemo(() => results.map((r) => r.id), [results]);
+
+  // Enquanto a splash está na tela ou a permissão ainda está sendo
+  // verificada, mostrar só a splash: nunca o botão de permissão piscando
+  // para quem já permitiu.
+  if (splash || (p.native && p.permission === "checking")) {
+    return <Splash />;
+  }
 
   if (p.native && p.permission !== "granted") {
     return (
@@ -414,8 +466,8 @@ export function MusicApp() {
           <p className="text-sm text-muted-foreground">As músicas são lidas diretamente no Android. Nada é copiado, enviado ou compartilhado.</p>
         </div>
         {p.permission === "denied" && <p role="alert" className="mt-5 text-sm text-muted-foreground">O acesso não foi permitido. Você pode tentar novamente ou liberar o acesso nas configurações.</p>}
-        <Button variant="music" size="free" disabled={p.permission === "checking"} onClick={() => { void p.requestAccess(); }} className="mt-7 flex w-full max-w-sm items-center justify-center gap-2 rounded-full bg-foreground py-4 font-bold text-background">
-          <ShieldCheck className="h-5 w-5" /> {p.permission === "checking" ? "Verificando acesso…" : "Permitir acesso às músicas"}
+        <Button variant="music" size="free" onClick={() => { void p.requestAccess(); }} className="mt-7 flex w-full max-w-sm items-center justify-center gap-2 rounded-full bg-foreground py-4 font-bold text-background">
+          <ShieldCheck className="h-5 w-5" /> Permitir acesso às músicas
         </Button>
         {p.permission === "denied" && <Button variant="music" size="free" onClick={() => { void p.openSettings(); }} className="mt-3 px-6 py-3 text-primary">Abrir configurações do app</Button>}
         <p className="mt-6 text-xs text-muted-foreground">Android 13 ou mais recente: acesso a música e áudio. Versões anteriores: acesso ao armazenamento.</p>
@@ -536,7 +588,7 @@ export function MusicApp() {
             <Button variant="music" size="free" onClick={() => setSearch(null)}>Cancelar</Button>
           </div>
           {search && !results.length && <p className="p-8 text-center text-muted-foreground">Nenhum resultado</p>}
-          {results.map((t, i) => <TrackRow key={t.id} t={t} list={results.map((r) => r.id)} i={i} />)}
+          {results.map((t, i) => <TrackRow key={t.id} t={t} list={resultIds} i={i} active={p.current?.id === t.id} playing={p.playing} selected={selected.includes(t.id)} {...rowProps} />)}
         </div>
       )}
 
@@ -548,8 +600,8 @@ export function MusicApp() {
             <p className="truncate text-xl font-bold">{view.title}</p>
           </div>
           <p className="px-4 py-2 text-muted-foreground">{plural(view.ids.length, "música", "músicas")}</p>
-          <PlayBar list={view.ids} />
-          {view.ids.map((id, i) => { const t = byId.get(id); return t ? <TrackRow key={id} t={t} list={view.ids} i={i} /> : null; })}
+          <PlayBar list={view.ids} onPlay={p.playList} />
+          {view.ids.map((id, i) => { const t = byId.get(id); return t ? <TrackRow key={id} t={t} list={view.ids} i={i} active={p.current?.id === t.id} playing={p.playing} selected={selected.includes(t.id)} {...rowProps} /> : null; })}
         </div>
       )}
 
@@ -561,7 +613,7 @@ export function MusicApp() {
             {queueOpen && (
               <>
                 <p className="px-5 pb-2 text-lg font-bold">Fila ({p.queue.length})</p>
-                {p.queue.map((id, i) => { const t = byId.get(id); return t ? <TrackRow key={`${id}-${i}`} t={t} list={p.queue} i={i} /> : null; })}
+                {p.queue.map((id, i) => { const t = byId.get(id); return t ? <TrackRow key={`${id}-${i}`} t={t} list={p.queue} i={i} active={p.current?.id === t.id} playing={p.playing} selected={selected.includes(t.id)} {...rowProps} /> : null; })}
               </>
             )}
             {addTo && (
@@ -586,22 +638,7 @@ export function MusicApp() {
           </div>
         </div>
       )}
-      {splash && (
-        <div role="status" aria-label="Abrindo o Ws Music" className="fixed inset-0 z-[80] flex flex-col items-center bg-app text-foreground">
-          <div className="flex flex-1 flex-col items-center justify-center">
-            <div className="animate-pop relative flex h-36 w-36 items-center justify-center">
-              <div aria-hidden className="splash-ring absolute inset-0 rounded-full opacity-90 blur-[1px]" />
-              <div aria-hidden className="absolute inset-[7px] rounded-full bg-[oklch(0.14_0.05_268)]" />
-              <img src={logo} alt="Ws Music" className="relative h-24 w-24 rounded-full shadow-2xl" />
-            </div>
-            <p className="animate-rise mt-8 text-4xl font-extrabold tracking-tight" style={{ animationDelay: "120ms" }}>Ws Music</p>
-            <p className="animate-rise mt-2 text-muted-foreground" style={{ animationDelay: "220ms" }}>Sua música, do seu jeito</p>
-          </div>
-          <div className="mb-16 h-1.5 w-56 overflow-hidden rounded-full bg-white/10">
-            <div className="animate-splash-bar h-full w-1/3 rounded-full bg-pink-grad" />
-          </div>
-        </div>
-      )}
+      {splash && <Splash />}
 
       <Dialog open={panel !== null} onOpenChange={(on) => { if (!on) setPanel(null); }}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-3xl">
