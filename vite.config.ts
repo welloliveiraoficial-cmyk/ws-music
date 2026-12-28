@@ -3,6 +3,9 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // Sem Nitro: o build é o shell estático do Capacitor (dist/client),
+  // não um servidor. Com Nitro a saída ia para .output/public.
+  nitro: false,
   tanstackStart: {
     server: { entry: "server" },
     // Gera dist/client/index.html para o shell estático do Capacitor Android.
