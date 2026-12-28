@@ -62,7 +62,7 @@ public class WsMediaStorePlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissionForAliases(new String[]{ "audio", "notifications" }, call, "audioPermissionCallback");
         } else {
-            requestPermissionForAlias("legacyAudio", call, "audioPermissionCallback");
+            requestPermissionForAliases(new String[]{ "legacyAudio" }, call, "audioPermissionCallback");
         }
     }
 
